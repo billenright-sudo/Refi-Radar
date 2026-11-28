@@ -4,7 +4,7 @@ import { returnNotice } from "./charli/google.mjs";
 import { endKeptSession } from "./charli/keep.mjs";
 import { localDateOf } from "./charli/session.mjs";
 import { DEFAULT_VIEW, navGroups, viewFor } from "./nav.mjs";
-import { gridCols } from "./layout.mjs";
+import { gridCols, IPHONE_TYPING_CSS } from "./layout.mjs";
 import { useIsPhone } from "./useIsPhone.js";
 import { onScreenOf, prepareScreenFor } from "./charlieNav.mjs";
 import { DOCK_WIDTH } from "./homeLayout.mjs";
@@ -3399,6 +3399,7 @@ export default function App() {
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     input:focus, select:focus, textarea:focus { border-color: #f59e0b !important; }
+    ${IPHONE_TYPING_CSS}
     tr:hover td { background: rgba(15,32,53,0.6) !important; }
     .client-tile { transition: transform 0.15s ease, box-shadow 0.15s ease; }
     .client-tile:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
