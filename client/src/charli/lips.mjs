@@ -21,13 +21,14 @@ const secs = (n) => `${(Number(n) || 0).toFixed(1)}s`;
 const going = (paused) => (paused === false ? "going" : "paused");
 
 // `voice` is audio.js probe(); `face` is what the portrait's two clips are doing ({ want, talkAt, talkPaused, talkReady,
-// idlePaused, restarts }). r0..r4 is the element's readyState. -> [voice line, face line]
+// talkEnded, talkSeeking, idleAt, idlePaused, restarts }). r0..r4 is the element's readyState; "end" and "seek" show while the
+// talking clip says it has ended or is seeking. -> [voice line, face line]
 export function lipsLines({ voice, face } = {}) {
   const v = voice || {};
   const f = face || {};
   const said = Array.isArray(v.said) && v.said.length ? v.said.join(" ") : "nothing";
   return [
     `voice ${v.clip || "none"} ${secs(v.at)} ${going(v.paused)} r${Number(v.ready) || 0} · ${v.heard ? "heard" : "NOT heard"} · said ${said}`,
-    `face wants ${f.want || "none"} · talk ${secs(f.talkAt)} ${going(f.talkPaused)} r${Number(f.talkReady) || 0} · idle ${going(f.idlePaused)} · restarts ${Number(f.restarts) || 0}`,
+    `face wants ${f.want || "none"} · talk ${secs(f.talkAt)} ${going(f.talkPaused)} r${Number(f.talkReady) || 0}${f.talkEnded ? " end" : ""}${f.talkSeeking ? " seek" : ""} · idle ${secs(f.idleAt)} ${going(f.idlePaused)} · restarts ${Number(f.restarts) || 0}`,
   ];
 }

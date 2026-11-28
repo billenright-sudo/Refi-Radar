@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { PORTRAIT, CLIP_CHECK_MS, clipToPlay, clipNeedsRestart, portraitBox } from "./portrait.mjs";
+import { PORTRAIT, CLIP_CHECK_MS, CLIP_SEEN, clipToPlay, clipCare, clipWatch, clipTried, portraitBox } from "./portrait.mjs";
 
 // Charlie's face as a rounded portrait card with an amber edge. `state` comes from faceState(). Only the clip clipToPlay()
 // names plays (the other is paused); a hidden tab or reduced motion plays none, leaving the still, which is always underneath.
@@ -23,7 +23,7 @@ export default function CharliePortrait({ state = "listening", shape = "portrait
   const idle = useRef(null);
   const [still] = useState(reducedMotion);
   const [hidden, setHidden] = useState(isHidden);
-  const [restarts, setRestarts] = useState(0);   // how often the talking clip had to be started again (the lips readout shows it)
+  const [restarts, setRestarts] = useState(0);   // how often a clip had to be started again (the lips readout shows it)
   const clip = clipToPlay({ state, hidden, reducedMotion: still });
 
   useEffect(() => {
@@ -48,15 +48,27 @@ export default function CharliePortrait({ state = "listening", shape = "portrait
     }
   }, [clip]);
 
-  // While she talks, her talking clip has to keep going. It is started when her voice is heard, not from a tap, and a phone can
-  // pause such a clip on its own mid-line: looked at every CLIP_CHECK_MS, and started again from where it stopped.
+  // The clip that should be playing has to keep going, and neither the browser's looping nor what it says about the clip can be
+  // relied on (portrait.mjs clipCare): its clock is read every CLIP_CHECK_MS, and a clip that was paused, ran out or stands still
+  // is started again.
   useEffect(() => {
-    if (clip !== "talk") return undefined;
+    if (!clip) return undefined;
+    let seen = CLIP_SEEN;
     const timer = setInterval(() => {
-      const t = talk.current;
-      if (!t || !clipNeedsRestart({ clip, paused: t.paused, ended: t.ended })) return;
+      const v = clip === "talk" ? talk.current : idle.current;
+      if (!v) return;
+      seen = clipWatch(seen, v.currentTime);
+      const care = clipCare({ paused: v.paused, ended: v.ended, ready: v.readyState, stuck: seen.stuck, moved: seen.moved, tried: seen.tried });
+      if (care === "none") return;
+      if (care === "restart") {
+        v.pause();
+        try { v.currentTime = 0; } catch { /* it starts from the top anyway */ }
+      } else if (care === "reload") {
+        v.load();
+      }
+      if (care !== "play") seen = clipTried(seen);
       setRestarts((n) => n + 1);
-      play(t);
+      play(v);
     }, CLIP_CHECK_MS);
     return () => clearInterval(timer);
   }, [clip]);

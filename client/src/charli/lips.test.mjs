@@ -31,28 +31,35 @@ test("lipsReadoutOn: no storage, or one that throws, still follows the address",
 test("lipsLines: one line for her voice and one for her face, short enough to read off a phone screenshot", () => {
   const lines = lipsLines({
     voice: { clip: "whole", at: 12.44, paused: false, ready: 4, heard: true, said: ["playing", "waiting"] },
-    face: { want: "talk", talkAt: 3.21, talkPaused: false, talkReady: 4, idlePaused: true, restarts: 2 },
+    face: { want: "talk", talkAt: 3.21, talkPaused: false, talkReady: 4, idleAt: 1.04, idlePaused: true, restarts: 2 },
   });
   assert.deepEqual(lines, [
     "voice whole 12.4s going r4 · heard · said playing waiting",
-    "face wants talk · talk 3.2s going r4 · idle paused · restarts 2",
+    "face wants talk · talk 3.2s going r4 · idle 1.0s paused · restarts 2",
   ]);
 });
 
 test("lipsLines: a stilled mouth over a voice that goes on reads as exactly that", () => {
   const lines = lipsLines({
     voice: { clip: "whole", at: 16, paused: false, ready: 2, heard: false, said: ["playing", "waiting"] },
-    face: { want: "idle", talkAt: 7.5, talkPaused: true, talkReady: 4, idlePaused: false, restarts: 0 },
+    face: { want: "idle", talkAt: 7.5, talkPaused: true, talkReady: 4, idleAt: 2.5, idlePaused: false, restarts: 0 },
   });
   assert.deepEqual(lines, [
     "voice whole 16.0s going r2 · NOT heard · said playing waiting",
-    "face wants idle · talk 7.5s paused r4 · idle going · restarts 0",
+    "face wants idle · talk 7.5s paused r4 · idle 2.5s going · restarts 0",
   ]);
 });
 
 test("lipsLines: nothing known yet still makes two lines", () => {
   assert.deepEqual(lipsLines(), [
     "voice none 0.0s paused r0 · NOT heard · said nothing",
-    "face wants none · talk 0.0s paused r0 · idle paused · restarts 0",
+    "face wants none · talk 0.0s paused r0 · idle 0.0s paused · restarts 0",
   ]);
+});
+
+test("lipsLines: a talking clip sitting at its end, or caught mid-seek, says so", () => {
+  const face = { want: "talk", talkAt: 7.56, talkPaused: false, talkReady: 4, idleAt: 3, idlePaused: true, restarts: 0 };
+  assert.equal(lipsLines({ face: { ...face, talkEnded: true } })[1], "face wants talk · talk 7.6s going r4 end · idle 3.0s paused · restarts 0");
+  assert.equal(lipsLines({ face: { ...face, talkSeeking: true } })[1], "face wants talk · talk 7.6s going r4 seek · idle 3.0s paused · restarts 0");
+  assert.equal(lipsLines({ face: { ...face, talkEnded: true, talkSeeking: true } })[1], "face wants talk · talk 7.6s going r4 end seek · idle 3.0s paused · restarts 0");
 });
