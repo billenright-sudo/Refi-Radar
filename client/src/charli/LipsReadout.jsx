@@ -17,6 +17,9 @@ function readFace(root) {
     talkAt: talk ? talk.currentTime : 0,
     talkPaused: talk ? talk.paused : true,
     talkReady: talk ? talk.readyState : 0,
+    talkEnded: talk ? talk.ended : false,
+    talkSeeking: talk ? talk.seeking : false,
+    idleAt: idle ? idle.currentTime : 0,
     idlePaused: idle ? idle.paused : true,
     restarts: Number(cardEl.dataset.restarts) || 0,
   };

@@ -8,11 +8,42 @@ export function clipToPlay({ state, hidden = false, reducedMotion = false } = {}
   return state === "talking" ? "talk" : "idle";
 }
 
-// Whether her talking clip has to be started again: it is the clip that should be playing, and the browser has paused it (a phone
-// can, mid-line: the clip is not started from a tap) or it has run out. Looked at every CLIP_CHECK_MS while she talks.
-export const CLIP_CHECK_MS = 400;
-export function clipNeedsRestart({ clip, paused = false, ended = false } = {}) {
-  return clip === "talk" && (paused || ended);
+// Keeping the clip that should be playing going. The browser is asked to loop both clips, and a phone does not always do it:
+// Bill's iPhone (2026-11-28) played her talking clip to its end and left it there on its last frame, saying it was still playing
+// (not paused, not ended), so her mouth stood still for the rest of the line. So the clip's own clock is read every CLIP_CHECK_MS,
+// and what the browser says about it is not taken on trust.
+export const CLIP_CHECK_MS = 150;
+export const CLIP_STUCK_CHECKS = 3;    // readings in a row without its clock moving, once it has been moving: stuck
+export const CLIP_START_CHECKS = 10;   // the same for a clip that was only just started, or restarted: it gets longer to get going
+export const CLIP_READY = 3;           // readyState from which it has the frames to go on; below that it is loading, not stuck
+export const CLIP_MAX_TRIES = 3;       // restarts and reloads in a row that got no movement, after which it is left as the still
+
+// What is remembered about the clip between readings: its clock at the last one (`at`), how many readings it has stood still
+// (`stuck`), whether it has moved since it was last started (`moved`), and the restarts tried since it last moved (`tried`).
+export const CLIP_SEEN = Object.freeze({ at: null, stuck: 0, moved: false, tried: 0 });
+
+// One reading of the clip's clock folded in. Any change is movement, starting over at the top included (a loop that works).
+export function clipWatch(seen = CLIP_SEEN, at = 0) {
+  if (seen.at == null) return { ...seen, at, stuck: 0 };
+  if (at !== seen.at) return { at, stuck: 0, moved: true, tried: 0 };
+  return { ...seen, stuck: seen.stuck + 1 };
+}
+
+// After a restart or a reload: one more try used, and the clip has to show movement again.
+export function clipTried(seen = CLIP_SEEN) {
+  return { at: null, stuck: 0, moved: false, tried: seen.tried + 1 };
+}
+
+// What the clip that should be playing needs:
+//   "none"     it is going (or still loading, or CLIP_MAX_TRIES were spent on it)
+//   "play"     the browser paused it: started again from where it stopped
+//   "restart"  it ran out, or says it is playing while its clock stands still: paused, put back to the top and played, which is
+//              what starts it at the beginning of every line
+//   "reload"   a restart did not get it moving: loaded again and played
+export function clipCare({ paused = false, ended = false, ready = 0, stuck = 0, moved = false, tried = 0 } = {}) {
+  const still = !paused && ready >= CLIP_READY && stuck >= (moved ? CLIP_STUCK_CHECKS : CLIP_START_CHECKS);
+  if (ended || still) return tried >= CLIP_MAX_TRIES ? "none" : tried > 0 ? "reload" : "restart";
+  return paused ? "play" : "none";
 }
 
 // The card's box. A `height` (CSS length) keeps her whole 4:5 frame, head and shoulders, and the width follows from it (the dock);
